@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>手工皂配方計算器4</title>
+    <style>
+        body { font-family: sans-serif; padding: 10px; background: #f4f4f9; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 10px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h2 { text-align: center; font-size: 18px; }
+        .info-panel { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; font-size: 13px; align-items: center; }
+        .info-panel input { width: 80px; }
+        table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        th, td { border: 1px solid #ccc; padding: 6px 2px; text-align: center; font-size: 13px; }
+        
+        /* 調整欄位比例：油品稍寬，其他均分 */
+        th:nth-child(1), td:nth-child(1) { width: 25%; }
+        th:nth-child(2), td:nth-child(2) { width: 12%; }
+        th:nth-child(3), td:nth-child(3) { width: 15%; }
+        th:nth-child(4), td:nth-child(4) { width: 14%; }
+        th:nth-child(5), td:nth-child(5) { width: 14%; }
+        
+        input, select { width: 100%; box-sizing: border-box; padding: 4px; border: 1px solid #ddd; }
+        .error { color: red; font-weight: bold; }
+        .success { color: green; font-weight: bold; }
+        button { width: 100%; padding: 10px; background: #007bff; color: white; border: none; border-radius: 4px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>手工皂配方計算器4</h2>
+    <div class="info-panel">
+        <div>油品總重 (g): <input type="number" id="totalWeight" value="750" oninput="calculate()"></div>
+        <div>&nbsp; 水量+精油 (g): <span id="waterRange" style="font-weight:bold;">-</span></div>
+    </div>
+    <table id="soapTable">
+        <thead>
+            <tr><th>油品</th><th>比例%</th><th>重量(g)</th><th>NaOH</th><th>硬度</th></tr>
+        </thead>
+        <tbody id="tableBody">
+            <tr style="background:#eee; font-weight:bold;">
+                <td>總和</td>
+                <td id="totalPct">0%</td>
+                <td>-</td>
+                <td id="totalNaOH">0</td>
+                <td id="totalINS">0</td>
+            </tr>
+        </tbody>
+    </table>
+    <button onclick="addRow()">+ 新增油品</button>
+</div>
+
+<script>
+// 已依新資料全面更新並排重的油脂資料庫 (優先採用新參考圖表數據)
+const oilData = [
+    {"油脂名稱": "橄欖油", "NaOH": 0.134, "INS": 106},
+    {"油脂名稱": "椰子油", "NaOH": 0.19, "INS": 258},
+    {"油脂名稱": "棕櫚油", "NaOH": 0.141, "INS": 145},
+    {"油脂名稱": "甜杏仁油", "NaOH": 0.139, "INS": 97},
+    {"油脂名稱": "酪梨油", "NaOH": 0.133, "INS": 99},
+    {"油脂名稱": "乳油木果脂", "NaOH": 0.128, "INS": 116},
+    {"油脂名稱": "蓖麻油", "NaOH": 0.1286, "INS": 95},
+    {"油脂名稱": "米糠油", "NaOH": 0.128, "INS": 70},
+    {"油脂名稱": "荷荷芭油", "NaOH": 0.066, "INS": 11},
+    {"油脂名稱": "小麥胚芽油", "NaOH": 0.131, "INS": 58},
+    {"油脂名稱": "可可脂", "NaOH": 0.137, "INS": 157},
+    {"油脂名稱": "芒果脂", "NaOH": 0.1371, "INS": 146},
+    {"油脂名稱": "榛果油", "NaOH": 0.139, "INS": 94},
+    {"油脂名稱": "芥花油", "NaOH": 0.1324, "INS": 56},
+    {"油脂名稱": "杏桃核仁油", "NaOH": 0.139, "INS": 91},
+    {"油脂名稱": "水蜜桃核仁油", "NaOH": 0.137, "INS": 96},
+    {"油脂名稱": "芝麻油", "NaOH": 0.134, "INS": 81},
+    {"油脂名稱": "玉米油", "NaOH": 0.136, "INS": 69},
+    {"油脂名稱": "山茶花油", "NaOH": 0.134, "INS": 108},
+    {"油脂名稱": "月見草油", "NaOH": 0.135, "INS": 30},
+    {"油脂名稱": "玫瑰果油", "NaOH": 0.133, "INS": 10},
+    {"油脂名稱": "澳洲核桃油", "NaOH": 0.139, "INS": 119},
+    {"油脂名稱": "葡萄籽油", "NaOH": 0.136, "INS": 52},
+    {"油脂名稱": "葵花油", "NaOH": 0.134, "INS": 63},
+    {"油脂名稱": "苦楝油", "NaOH": 0.1387, "INS": 124},
+    {"油脂名稱": "開心果油", "NaOH": 0.1328, "INS": 92},
+    {"油脂名稱": "月桂果籽油", "NaOH": 0.141, "INS": 124},
+    {"油脂名稱": "摩洛哥堅果油", "NaOH": 0.136, "INS": 97},
+    {"油脂名稱": "卡蘭賈油", "NaOH": 0.136, "INS": 109},
+    {"油脂名稱": "回鍋油", "NaOH": 0.145, "INS": 0},
+    {"油脂名稱": "聖約翰草油", "NaOH": 0.139, "INS": 94},
+    {"油脂名稱": "胡桃油", "NaOH": 0.1353, "INS": 45},
+    {"油脂名稱": "琉璃苣油", "NaOH": 0.135, "INS": 55},
+    {"油脂名稱": "夏威夷核果油", "NaOH": 0.135, "INS": 24},
+    {"油脂名稱": "澳洲胡桃油", "NaOH": 0.139, "INS": 119},
+    {"油脂名稱": "未精製酪梨油", "NaOH": 0.133, "INS": 99},
+    {"油脂名稱": "蘆薈油", "NaOH": 0.139, "INS": 97},
+    {"油脂名稱": "天然蜜蠟", "NaOH": 0.069, "INS": 84},
+    {"油脂名稱": "紅棕櫚油", "NaOH": 0.141, "INS": 145},
+    {"油脂名稱": "棕櫚核仁油", "NaOH": 0.156, "INS": 227},
+    {"油脂名稱": "堪地里拉蠟", "NaOH": 0.038, "INS": 32},
+    {"油脂名稱": "大豆油", "NaOH": 0.135, "INS": 61},
+    {"油脂名稱": "苦茶油", "NaOH": 0.136, "INS": 108}
+];
+
+function createRow(name = "", pct = 0) {
+    const row = document.createElement('tr');
+    let options = oilData.map(o => `<option value="${o.油脂名稱}" ${o.油脂名稱===name?'selected':''}>${o.油脂名稱}</option>`).join('');
+    row.innerHTML = `
+        <td><select onchange="calculate()"><option value="">選擇油品</option>${options}</select></td>
+        <td><input type="number" value="${pct}" oninput="calculate()"></td>
+        <td class="weight">0</td>
+        <td class="naoh">0</td>
+        <td class="ins">0</td>
+    `;
+    document.getElementById('tableBody').appendChild(row);
+}
+
+function addRow() { createRow(); }
+
+function calculate() {
+    let totalWeight = parseFloat(document.getElementById('totalWeight').value) || 0;
+    let rows = document.querySelectorAll('#tableBody tr');
+    let sumPct = 0, sumNaOH = 0, sumINS = 0;
+
+    for (let i = 1; i < rows.length; i++) {
+        let oilName = rows[i].querySelector('select').value;
+        let pct = parseFloat(rows[i].querySelector('input').value) || 0;
+        let oil = oilData.find(o => o.油脂名稱 === oilName);
+                
+        if (oil) {
+            let weight = (totalWeight * pct / 100);
+            let naoh = (weight * oil.NaOH);
+            let ins = (oil.INS * (pct / 100));
+            rows[i].querySelector('.weight').innerText = weight.toFixed(1);
+            rows[i].querySelector('.naoh').innerText = naoh.toFixed(2);
+            rows[i].querySelector('.ins').innerText = ins.toFixed(1);
+            sumPct += pct;
+            sumNaOH += naoh;
+            sumINS += ins;
+        }
+    }
+
+    // 更新總和顯示
+    document.getElementById('totalPct').innerText = sumPct + "%";
+    document.getElementById('totalPct').className = (Math.abs(sumPct-100) < 0.1) ? "success" : "error";
+    document.getElementById('totalNaOH').innerText = sumNaOH.toFixed(2);
+    document.getElementById('totalINS').innerText = sumINS.toFixed(1);
+    document.getElementById('totalINS').className = (sumINS >= 120 && sumINS <= 170) ? "success" : "error";
+
+    // 計算水量 (NaOH * 2.4~2.6) + 15g 精油
+    let waterMin = (sumNaOH * 2.4 ).toFixed(0);
+    let waterMax = (sumNaOH * 2.6 ).toFixed(0);
+    document.getElementById('waterRange').innerText = sumNaOH > 0 ? `${waterMin} ~ ${waterMax} g` : "-";
+}
+
+createRow("椰子油", 25);
+createRow("棕櫚油", 25);
+createRow("橄欖油", 20);
+for(let i=0; i<4; i++) createRow();
+calculate();
+</script>
+</body>
+</html>
